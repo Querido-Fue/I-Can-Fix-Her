@@ -14,10 +14,6 @@
 !project/license/**
 !package.json
 !evaluation/
-!evaluation/test_aero_live_ai_service.mjs
-!evaluation/test_aero_live_api_client.mjs
-!evaluation/test_aero_live_proxy_static_security.mjs
-!evaluation/test_cross_browser_rendering.mjs
 !worker/
 !worker/**
 
@@ -33,3 +29,15 @@ worker/.env
 worker/.env.*
 worker/node_modules/
 !worker/.dev.vars.example
+
+# Local notes, documents and tests
+*.md
+*.doc
+*.docx
+!README.md
+test/
+tests/
+__tests__/
+test_*
+*.test.*
+*.spec.*

@@ -34,14 +34,14 @@
 - [x] `art/aero`에서 GLSL 및 Canvas로 4개 배경 리소스 직접 캡처
 - [x] Chrome에서 마우스 이동과 클릭, WebGL 전체 합성, 프레임별 리소스 재사용 검증
 - [x] Worker 경로와 API 요청 검사, 빌드 파일 선별, 보안 검사, Wrangler 모의 배포
-- [x] [2b21e84](https://github.com/Querido-Fue/icanfixher/commit/2b21e84ce87a3a9faea78606756e0760bb28ebd4) 푸시, Wrangler 배포 `cb2c8f5f`, 공개 화면과 서비스 응답 확인
+- [x] [2b21e84](https://github.com/Querido-Fue/I-Can-Fix-Her/commit/2b21e84ce87a3a9faea78606756e0760bb28ebd4) 푸시, Wrangler 배포 `cb2c8f5f`, 공개 화면과 서비스 응답 확인
 - [x] 이전 Pages 링크의 이동 안내 배포 완료, 양쪽 공개 주소에서 기존 배경 삭제 확인
 
 ### 2. 캐릭터 원본 보존 검증
 
 - [x] 개편 전 커밋의 원본 10종을 기준으로 소스와 배포 파일 해시 검사
 - [x] 공개 페이지의 초기 스크립트와 캐릭터 파일의 바이트 단위 대조 추가
-- [x] [a787d72](https://github.com/Querido-Fue/icanfixher/commit/a787d721d883f314814c5ab824a34481277bc525) 푸시, Wrangler 배포 `9ac8e710`, 공개 캐릭터 10종 및 브라우저 재검증
+- [x] [a787d72](https://github.com/Querido-Fue/I-Can-Fix-Her/commit/a787d721d883f314814c5ab824a34481277bc525) 푸시, Wrangler 배포 `9ac8e710`, 공개 캐릭터 10종 및 브라우저 재검증
 
 ### 3. Gemini 3.8 Flash LOW와 한국어 입력 검증
 
@@ -56,7 +56,7 @@
 - [x] 실제 카메라 궤적과 액정 투영을 동기화하고 모니터 내부에는 인터랙티브 배경만 표시
 - [x] 레코드, 문, 모니터를 키보드와 포인터로 선택. 동작 줄이기, 영상 지연과 WebGL 복원 경로 지원
 - [x] 주제 선택 원화까지 포함해 캐릭터와 관련된 11개 파일을 배포 전후 대조
-- [x] [cc27fe1](https://github.com/Querido-Fue/icanfixher/commit/cc27fe1dab413609a1945dc9a1d73eb77fac5838) 푸시, Wrangler 배포 `1b2f7162`, 세 카메라와 모니터 파문 확인
+- [x] [cc27fe1](https://github.com/Querido-Fue/I-Can-Fix-Her/commit/cc27fe1dab413609a1945dc9a1d73eb77fac5838) 푸시, Wrangler 배포 `1b2f7162`, 세 카메라와 모니터 파문 확인
 
 ### 5. 방송 준비 UI
 
@@ -64,7 +64,7 @@
 - [x] 한글 조합, 글자 수, 입력 안내, 방송실 복귀를 지원하는 닉네임 창
 - [x] 주제 다섯 개의 설명과 단축키, 원화 그대로 사용한 아이콘 미리보기, 닉네임 변경
 - [x] 8개 화면 크기에서 행 겹침과 잘림, 방송실 복귀와 재진입 검사
-- [x] [05e8cc3](https://github.com/Querido-Fue/icanfixher/commit/05e8cc3737d7f3321d777dfc37a35ff890260ae6) 푸시, Wrangler 배포 `2f671105`, 닉네임·주제 선택과 방송실 진입 확인
+- [x] [05e8cc3](https://github.com/Querido-Fue/I-Can-Fix-Her/commit/05e8cc3737d7f3321d777dfc37a35ff890260ae6) 푸시, Wrangler 배포 `2f671105`, 닉네임·주제 선택과 방송실 진입 확인
 
 ### 6. 전체 화면 방송과 실시간 채팅
 
@@ -75,7 +75,7 @@
 - [x] 첫 방송 안내를 예시와 분리하고 키보드·건너뛰기·동작 줄이기 적용
 - [x] 88개 화면 비율 조합의 경계 검사, Chrome·Edge에서 세로와 가로 전환, 채팅·후원·전체 화면과 재방송 실동작 검증
 - [x] 캐릭터 원본과 표정·포즈 로직을 유지하고 촬영 화면 아래의 수면 연산 중지
-- [x] [92f79c7](https://github.com/Querido-Fue/icanfixher/commit/92f79c7097fb0adccd18102ba14830aeed58776f) 푸시, Wrangler 배포 `fe383b22`, 실시간 채팅과 전체 화면, 핵심 채팅과 후원 동작 확인
+- [x] [92f79c7](https://github.com/Querido-Fue/I-Can-Fix-Her/commit/92f79c7097fb0adccd18102ba14830aeed58776f) 푸시, Wrangler 배포 `fe383b22`, 실시간 채팅과 전체 화면, 핵심 채팅과 후원 동작 확인
 
 ### 7. 방송 요약과 대화 기록
 
@@ -83,7 +83,7 @@
 - [x] 직접 입력한 메시지와 아쿠아의 답변을 최대 세 쌍까지 복원하고, 실제 공개된 시청자 반응만 연결
 - [x] 방송 종료 후에만 표시하며 재방송·주제 변경 시 화면과 기록 해제
 - [x] 가로·세로 여덟 크기의 겹침 및 잘림 검사, 키보드 이동, 정상·조기·긴급 종료 경로 검증
-- [x] [1fd92b4](https://github.com/Querido-Fue/icanfixher/commit/1fd92b4bb699df400af519aafc1e7d8ef2a6ebfc) 푸시, Wrangler 배포 `a41180aa`, 정상·조기·긴급 종료와 대화 기록, 재방송 확인
+- [x] [1fd92b4](https://github.com/Querido-Fue/I-Can-Fix-Her/commit/1fd92b4bb699df400af519aafc1e7d8ef2a6ebfc) 푸시, Wrangler 배포 `a41180aa`, 정상·조기·긴급 종료와 대화 기록, 재방송 확인
 
 ### 8. Wireframe ver3 방송 화면
 
@@ -94,7 +94,7 @@
 - [x] 플레이어의 후원 결제와 금액 선택은 제외하고 기존 시청자 후원과 여섯 가지 대응 유지
 - [x] 시안의 SVG 다섯 개를 원본으로 연결하고 브라우저에서 위치·크기와 로딩 검증
 - [x] 세로 화면에서 후원과 지표·기록 창을 분리하고 고밀도 화면 확대 오류 수정
-- [x] [89a3409](https://github.com/Querido-Fue/icanfixher/commit/89a340987f2180905a175f44d61e1a341b3db0c0) 푸시, Wrangler 배포 `4f35b6b8`, 시안의 브라우저 좌표와 아이콘, 즉시 삭제, 채팅·후원·결과 확인
+- [x] [89a3409](https://github.com/Querido-Fue/I-Can-Fix-Her/commit/89a340987f2180905a175f44d61e1a341b3db0c0) 푸시, Wrangler 배포 `4f35b6b8`, 시안의 브라우저 좌표와 아이콘, 즉시 삭제, 채팅·후원·결과 확인
 
 ### 9. 화면 키보드와 장면 전환
 
@@ -102,7 +102,7 @@
 - [x] 세로로 긴 화면에서 이전 16:9 버튼 자리에 남아 있던 클릭 반응 제거
 - [x] 화면 키보드 위에 입력과 휴지통, 현재 핵심 채팅 또는 후원 응답을 유지. 공간이 좁을 때만 자막이나 일부 장식을 일시적으로 접음
 - [x] 브라우저의 터치와 표시 영역을 모의해 초점, 한글 조합 중복 전송 방지, 가로·세로 회전, 입력 상태 4개와 표시 영역 16가지 조합 검증
-- [x] [e31203d](https://github.com/Querido-Fue/icanfixher/commit/e31203d2d8192236363d1edecaff2cdcde07fbb6) 푸시, Wrangler 배포 `571dc0c3`, 모바일 키보드와 터치 64가지 상태, 전환 지연 및 데스크톱 시안 검증
+- [x] [e31203d](https://github.com/Querido-Fue/I-Can-Fix-Her/commit/e31203d2d8192236363d1edecaff2cdcde07fbb6) 푸시, Wrangler 배포 `571dc0c3`, 모바일 키보드와 터치 64가지 상태, 전환 지연 및 데스크톱 시안 검증
 
 ### 10. 좁은 화면의 자막과 후원 카드
 
@@ -110,7 +110,7 @@
 - [x] 짧은 화면에서 LIVE 점과 글자의 최소 간격 확보. 아래 자막이 길어져도 핵심 채팅이 캐릭터 눈을 덮지 않게 조정
 - [x] 댓글 한 줄이 들어가기 힘든 경우 얼굴 옆의 짧은 경로를 사용. 남는 영역이 없을 때는 지난 채팅에만 보관
 - [x] 원본 시안 좌표 유지. 187개 화면 조합의 경계 검증과 25개 방송 구간 × 화면 크기 13가지 × 입력창 열기·닫기 실측, 후원 응답 6종과 다섯 번 연속 정상 종료 검사
-- [x] [0c14044](https://github.com/Querido-Fue/icanfixher/commit/0c140442db0466515ef8ae040f2ce456e7c4b363) 푸시, Wrangler 배포 `c9cc603c`, 원본 캐릭터, Wireframe ver3, 650가지 배치와 모바일 입력 검증
+- [x] [0c14044](https://github.com/Querido-Fue/I-Can-Fix-Her/commit/0c140442db0466515ef8ae040f2ce456e7c4b363) 푸시, Wrangler 배포 `c9cc603c`, 원본 캐릭터, Wireframe ver3, 650가지 배치와 모바일 입력 검증
 
 ### 11. 긴 답변과 보조 창
 
@@ -119,7 +119,7 @@
 - [x] 120자 답변, 지표, 채팅 기록, 강퇴·무시, 초안 유지 78가지 조합과 Edge 전체 UI 검사 통과
 - [x] Windows용 NW.js의 격리된 검사 `npm run test:desktop` 추가. 네 배경 리소스, 오프닝 채팅, 익명화와 한글 복원, 방송, 이벤트, 시간 정지와 결과 확인
 - [x] 실제 경과 시간으로 공개 게임에서 영화 방송 한 회 완료. 135초 동안 채팅 기록 상한과 시계, 삭제 두 건 및 후원 대응 두 건 확인
-- [x] [b819715](https://github.com/Querido-Fue/icanfixher/commit/b8197156084d59f34599d79512ae9279d67970c5) 푸시, Wrangler 배포 `6c831b0f`, 공개 게임의 주제 5개, 입력과 기록 창, 고정 휴지통, 후원, 모바일 배치 및 결과 검증
+- [x] [b819715](https://github.com/Querido-Fue/I-Can-Fix-Her/commit/b8197156084d59f34599d79512ae9279d67970c5) 푸시, Wrangler 배포 `6c831b0f`, 공개 게임의 주제 5개, 입력과 기록 창, 고정 휴지통, 후원, 모바일 배치 및 결과 검증
 
 ### 12. 배포 대조와 최종 확인
 

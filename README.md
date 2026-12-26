@@ -1,6 +1,6 @@
 # I Can Fix Her!
 
-[게임 실행](https://jukchang.com/game/icanfixher/) · [그래픽 개선 현황](GRAPHICS_PROGRESS.md)
+[게임 실행](https://jukchang.com/game/icanfixher/) · [GitHub 저장소](https://github.com/Querido-Fue/I-Can-Fix-Her) · [그래픽 개선 현황](GRAPHICS_PROGRESS.md)
 
 ## 방송 조작
 
