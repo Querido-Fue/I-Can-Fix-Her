@@ -1,4 +1,5 @@
 import { getScaleRatio } from 'display/display_system.js';
+import { reducedMotion } from '../../runtime/_motion.mjs';
 import { broadcastText } from './_aero_live_display_text.mjs';
 import { commentTracks, placeComment } from './_aero_live_comment_flow.mjs';
 
@@ -61,7 +62,6 @@ export class AeroLiveChatFeed {
         for (const name of ['mousedown', 'click', 'wheel']) {
             this.root.addEventListener(name, event => event.stopPropagation());
         }
-        this.motion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
     }
 
     #pinned() {
@@ -192,7 +192,7 @@ export class AeroLiveChatFeed {
         const box = scene.controls?.hud?.historyRect ?? (activeDonation ? l.giftHistory : l.history);
         const base = scene.coreRow?.rect ?? (scene.composer?.expanded ? l.expandedCaption : l.heroDialogue);
         const limitY = base.y - (scene.controls?.hud?.overhang || 0);
-        const reduced = !!this.motion?.matches;
+        const reduced = reducedMotion;
         const geometry = [l.backdrop.w,l.backdrop.h,scale,box.x,box.y,box.h,limitY,!!scene.selectedCoreChatId,!!activeDonation,reduced].join('|');
         const revision = [chats.length,chats[0]?.id,chats.at(-1)?.id,coreId].join('|');
         if (this.modal !== scene.earlyEndModalOpen) {

@@ -428,7 +428,5 @@
     .with-keyboard .aero-name-count, .with-keyboard #aero-name-help { font-size: 12px; }
     .with-keyboard .aero-entry-next, .with-keyboard .aero-entry-back { font-size: 14px; }
 }
-@media (prefers-reduced-motion: reduce) {
-    .aero-topic-preview, .aero-topic-preview .aero-topic-sprite { animation: none; }
-    .aero-topic-row { transition: none; }
-}
+html[data-reduced-motion] :is(.aero-topic-preview, .aero-topic-preview .aero-topic-sprite) { animation: none; }
+html[data-reduced-motion] .aero-topic-row { transition: none; }

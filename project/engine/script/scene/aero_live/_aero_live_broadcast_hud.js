@@ -1,5 +1,6 @@
 import { fitBroadcastKeyboard, fitBroadcastPanels } from './_aero_live_broadcast_layout.mjs';
 import { broadcastText, clock, delta, displayedViewerCount, integer, number } from './_aero_live_display_text.mjs';
+import { reducedMotion } from '../../runtime/_motion.mjs';
 
 export function node(tag, name, parent, label = '') {
     const el = document.createElement(tag);
@@ -241,6 +242,59 @@ export class AeroLiveBroadcastHud {
         panel.classList.toggle('compact-gift', !!this.giftLift);
     }
 
+    #textLeft() {
+        const range = document.createRange();
+        range.selectNodeContents(this.line);
+        return range.getClientRects()[0]?.left;
+    }
+
+    #caption(scene, scale, step) {
+        const reply = step === 'core' ? null : scene.replyPreview || scene.replyReveal;
+        const text = step === 'core' ? '강조된 채팅을 관리하거나 직접 답해 주세요.' : reply?.text || caption(scene);
+        const rest = reply?.target.slice(text.length) || '';
+        const busy = !!reply && (!!scene.replyPreview || reply.typing);
+        if (busy && !this.typing) this.subtitle.setAttribute('aria-busy', 'true');
+        if (this.lastCaption !== text || this.lastRest !== rest || this.lastReply !== reply) {
+            const continuing = !!reply && this.lastReply === reply;
+            const follow = continuing && this.line.scrollTop >= (this.lastScrollTop ?? 0) - 2;
+            // 다음 조각으로 가운데 정렬이 바뀔 때만 기존 글자를 새 위치까지 옮깁니다.
+            const recenter = continuing && this.lastCaption && this.lastTarget !== reply.target;
+            const left = recenter && !reducedMotion ? this.#textLeft() : undefined;
+            if (!continuing || recenter || !this.lastCaption) this.recenter?.cancel();
+            this.lastReply = reply;
+            this.lastTarget = reply?.target;
+            this.lastCaption = text;
+            this.lastRest = rest;
+            this.line.textContent = text;
+            if (rest) this.line.dataset.rest = rest;
+            else this.line.removeAttribute('data-rest');
+            if (!continuing) this.line.scrollTop = this.lastScrollTop = 0;
+            // 줄이 늘어난 만큼 핵심 채팅과 댓글의 경계를 함께 올립니다.
+            this.overhang = Math.max(0, Math.round(this.subtitle.offsetHeight * scale - this.currentCaption.h));
+            const overflow = this.line.scrollHeight > this.line.clientHeight + 2;
+            this.line.tabIndex = overflow ? 0 : -1;
+            this.line.classList.toggle('long', overflow);
+            if (left != null) {
+                const shift = left - this.#textLeft();
+                if (Math.abs(shift) > 1) {
+                    this.recenter = this.line.animate(
+                        [{ transform: 'translateX(' + shift + 'px)' }, { transform: 'translateX(0)' }],
+                        { duration: 180, easing: 'ease-out' }
+                    );
+                }
+            }
+            if (overflow && follow) {
+                const visible = document.createRange();
+                visible.selectNodeContents(this.line);
+                const bottom = visible.getBoundingClientRect().bottom - this.line.getBoundingClientRect().bottom;
+                if (bottom > 0) this.line.scrollTop += Math.ceil(bottom);
+                this.lastScrollTop = this.line.scrollTop;
+            }
+        }
+        if (!busy && this.typing) this.subtitle.removeAttribute('aria-busy');
+        this.typing = busy;
+    }
+
     sync(scene, scale, step) {
         const live = scene.mode === 'live' && !scene.earlyEndModalOpen;
         if (!live) {
@@ -249,6 +303,7 @@ export class AeroLiveBroadcastHud {
             this.lastGift = null;
             this.readings = '';
             this.lastCaption = '';
+            this.lastReply = null;
             return;
         }
         if (this.root.hidden) this.root.hidden = false;
@@ -262,17 +317,7 @@ export class AeroLiveBroadcastHud {
         this.#layout(scene.layout, scale, expanded, !!scene.snapshot.activeDonation);
         this.#status(scene);
         this.#donation(scene, step === 'producer');
-        const text = help && step === 'core' ? '강조된 채팅을 관리하거나 직접 답해 주세요.' : caption(scene);
-        if (this.lastCaption !== text) {
-            this.lastCaption = text;
-            this.line.textContent = text;
-            this.line.scrollTop = 0;
-            // 줄이 늘어난 만큼 핵심 채팅과 댓글의 경계를 함께 올립니다.
-            this.overhang = Math.max(0, Math.round(this.subtitle.offsetHeight * scale - this.currentCaption.h));
-            const overflow = this.line.scrollHeight > this.line.clientHeight + 2;
-            this.line.tabIndex = overflow ? 0 : -1;
-            this.line.classList.toggle('long', overflow);
-        }
+        this.#caption(scene, scale, step);
         this.#keyboard(scene, scale);
         this.#panels(scene, scale);
         if (this.toast !== scene.toastText) {

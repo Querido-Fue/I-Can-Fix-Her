@@ -172,7 +172,8 @@ function stage() {
 try {
     stage();
     const child = spawn(path.join(runtime,'engine.exe'), [
-        '--user-data-dir='+profile, '--disable-background-networking','--disable-background-timer-throttling',
+        '--user-data-dir='+profile, '--force-device-scale-factor=1',
+        '--disable-background-networking','--disable-background-timer-throttling',
         '--disable-renderer-backgrounding','--disable-backgrounding-occluded-windows','--disable-features=CalculateNativeWinOcclusion'
     ], { cwd: runtime, env, windowsHide:true, stdio:'ignore' });
     const timer = setTimeout(() => child.kill(), 42000);

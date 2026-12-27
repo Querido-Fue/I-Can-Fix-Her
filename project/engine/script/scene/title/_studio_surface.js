@@ -1,5 +1,6 @@
 import { AeroLiveWallpaperEffectPass } from '../aero_live/_aero_live_wallpaper_effect_pass.js';
 import { toScreen } from './_studio_projection.mjs';
+import { reducedMotion } from '../../runtime/_motion.mjs';
 
 /**
  * 카메라가 본 액정 표면에만 게임 배경을 그립니다. 방 사진과 동영상은 브라우저가
@@ -79,7 +80,7 @@ export class StudioSurface {
         const elapsed = now - this.last;
         const active = zoom || now < this.activeUntil;
         if (!this.dirty && !this.press && (elapsed < (active ? 14 : 31)
-            || (!active && this.pass.motionPreference?.matches))) return;
+            || (!active && reducedMotion))) return;
         try {
             // 두 단계로만 해상도를 변경해 카메라 이동 중 FBO 재생성을 피합니다.
             const width = Math.min(this.maxWidth, Math.max(640, Math.round(this.scale * (zoom ? 1 : .48) / 16) * 16));

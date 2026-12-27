@@ -140,9 +140,22 @@ await withGame(async ({ page, frames, shot, requests }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.setViewportSize({ width: 390, height: 844 });
     await frames(6);
+    assert.equal(await page.locator('img.onair-gift-image:visible').count(), 1);
+    assert.equal(await page.locator('.aero-comments.still').count(), 0);
+    await shot('wireframe-phone');
+    // OS 값이 바뀌어도 게임 설정으로만 정지 프레임과 고정 채팅을 선택합니다.
+    const motion = value => page.evaluate(async value => {
+        const { setSetting } = await import('runtime/runtime_settings.js');
+        await setSetting('reducedMotion', value);
+    }, value);
+    await motion(true);
+    await frames(3);
     assert.equal(await page.locator('canvas.onair-gift-image:visible').count(), 1);
     assert.equal(await page.locator('.aero-comments.still:visible').count(), 1);
-    await shot('wireframe-phone');
+    await motion(false);
+    await frames(3);
+    assert.equal(await page.locator('img.onair-gift-image:visible').count(), 1);
+    assert.equal(await page.locator('.aero-comments.still').count(), 0);
     await page.locator('[data-action=accept]').click();
     await frames(6);
     assert.equal(await page.locator('.onair-donation').isVisible(), false);

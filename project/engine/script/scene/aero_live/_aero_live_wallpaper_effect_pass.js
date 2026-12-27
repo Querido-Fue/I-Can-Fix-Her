@@ -1,5 +1,6 @@
 import { AERO_LIVE_SCENE_CONSTANTS } from '../../data/scene/aero_live/aero_live_scene_constants.js';
 import { PROGRAM_UNIFORMS, FRAGMENT_BODIES } from './_aero_live_bay_shaders.mjs';
+import { reducedMotion } from '../../runtime/_motion.mjs';
 
 const CONFIG = AERO_LIVE_SCENE_CONSTANTS.ASSET.WALLPAPER;
 const DEFAULT_ASSET_PATHS = Object.freeze({
@@ -56,7 +57,6 @@ export class AeroLiveWallpaperEffectPass {
         this.pointerInitialized = false;
         this.previousDown = 0;
         this.burst = { x: .5, y: .5, time: -10 };
-        this.motionPreference = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
         this.paused = false;
         this.pauseStartedSeconds = null;
         this.pausedDurationSeconds = 0;
@@ -882,7 +882,7 @@ export class AeroLiveWallpaperEffectPass {
         gl.uniform2f(combine.u_texel, 1/w, 1/h);
         gl.uniform1f(combine.u_strength, cursor.strength);
         gl.uniform1f(combine.u_pixel, 1/height);
-        gl.uniform1f(combine.u_time, this.motionPreference?.matches ? 0 : time);
+        gl.uniform1f(combine.u_time, reducedMotion ? 0 : time);
         gl.uniform3f(combine.u_pointer, this.pointerCurrent.x, this.pointerCurrent.y, this.pointerInitialized ? 1 : 0);
         gl.uniform3f(combine.u_burst, this.burst.x, this.burst.y, Math.min(2, time - this.burst.time));
         gl.drawArrays(gl.TRIANGLES, 0, 6);
@@ -899,7 +899,7 @@ export class AeroLiveWallpaperEffectPass {
         this.#bindTexture(this.assets.base.texture, 0, uniforms.u_base);
         this.#bindTexture(this.assets.waterMask.texture, 1, uniforms.u_shore);
         this.#bindTexture(this.assets.waterNormal.texture, 2, uniforms.u_swell);
-        gl.uniform1f(uniforms.u_time, this.motionPreference?.matches ? 0 : time);
+        gl.uniform1f(uniforms.u_time, reducedMotion ? 0 : time);
         gl.uniform2f(uniforms.u_current, water.currentX, water.currentY);
         gl.uniform1f(uniforms.u_amplitude, water.refraction);
         gl.drawArrays(gl.TRIANGLES, 0, 6);

@@ -2,6 +2,7 @@ import { BaseScene } from 'scene/_base_scene.js';
 import { getData } from 'data/data_handler.js';
 import { getDisplaySystem, getScaleRatio, getUIOffsetX, getUIWW, getWH, getWW } from 'display/display_system.js';
 import { getDelta } from 'engine/time_handler.js';
+import { reducedMotion } from '../../runtime/_motion.mjs';
 import { getKeyboardCodeInput, getMouseInput, isMousePressing } from 'input/input_system.js';
 import { UIPool, releaseUIItem } from 'ui/_ui_pool.js';
 import {
@@ -15,6 +16,8 @@ import {
 import { AeroLiveCampaign } from './_aero_live_campaign.mjs';
 import { AeroLiveRuntime } from './_aero_live_runtime.mjs';
 import { AeroLiveAiService } from './_aero_live_ai_service.js';
+import { AeroLiveReplyReveal } from './_aero_live_reply_reveal.mjs';
+import { broadcastText } from './_aero_live_display_text.mjs';
 import { pinnedChatRow } from './_aero_live_chat_layout.mjs';
 import { createBroadcastLayout } from './_aero_live_broadcast_layout.mjs';
 import { AeroLiveTutorialCard } from './_aero_live_tutorial_card.js';
@@ -207,6 +210,8 @@ export class AeroLiveScene extends BaseScene {
         this.toastText = '';
         this.toastSecondsRemaining = 0;
         this.heroResponseText = '';
+        this.replyPreview = null;
+        this.replyReveal = null;
         this.heroResponseSecondsRemaining = 0;
         this.heroResponseLabel = '';
         this.heroResponseExpression = 'idle';
@@ -340,8 +345,15 @@ export class AeroLiveScene extends BaseScene {
         if (this.toastSecondsRemaining <= 0) {
             this.toastText = '';
         }
-        this.heroResponseSecondsRemaining = Math.max(0, this.heroResponseSecondsRemaining - deltaSeconds);
+        this.replyPreview?.update(deltaSeconds);
+        this.replyReveal?.update(deltaSeconds);
+        // 긴 답변은 마지막 글자가 나온 뒤에도 읽을 시간을 보장합니다.
+        this.heroResponseSecondsRemaining = Math.max(
+            this.replyReveal?.typing ? 2 : 0,
+            this.heroResponseSecondsRemaining - deltaSeconds
+        );
         if (this.heroResponseSecondsRemaining <= 0) {
+            this.replyReveal = null;
             this.heroResponseText = '';
             this.heroResponseLabel = '';
             this.heroResponseExpression = 'idle';
@@ -446,6 +458,7 @@ export class AeroLiveScene extends BaseScene {
 
         this.isDestroyed = true;
         this.asyncGeneration += 1;
+        this.replyPreview = this.replyReveal = null;
         this.#clearAmbientChatQueue();
         this.aiService?.destroy?.();
         this.#releaseButtons();
@@ -505,6 +518,7 @@ export class AeroLiveScene extends BaseScene {
             toastText: this.toastText,
             toastSecondsRemaining: this.toastSecondsRemaining,
             heroResponseText: this.heroResponseText,
+            heroReplyCue: (this.replyPreview || this.replyReveal)?.cue,
             heroResponseLabel: this.heroResponseLabel,
             heroResponseExpression: this.heroResponseExpression,
             aiStatus: this.aiService?.getStatus?.() || 'AI 준비',
@@ -989,6 +1003,7 @@ export class AeroLiveScene extends BaseScene {
             this.selectedCoreChatId = null;
             this.timerMaximums = createTimerMaximums(this.runtimeOptions);
             this.heroResponseText = '';
+            this.replyPreview = this.replyReveal = null;
             this.heroResponseSecondsRemaining = 0;
             this.heroResponseLabel = '';
             this.heroResponseExpression = 'idle';
@@ -997,9 +1012,7 @@ export class AeroLiveScene extends BaseScene {
             this.#clearAmbientChatQueue();
             this.tutorialPendingBroadcastStart = this.tutorialEnabled && !this.tutorialCompleted;
             if (this.tutorialPendingBroadcastStart) {
-                this.tutorial?.start?.({
-                    reducedMotion: globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches === true
-                });
+                this.tutorial?.start?.({ reducedMotion });
             } else {
                 this.#consumeRuntimeEvents();
             }
@@ -1073,7 +1086,8 @@ export class AeroLiveScene extends BaseScene {
      */
     #replaceRuntime(initialMetrics = null) {
         this.asyncGeneration += 1;
-        this.intentContextRevision += 1;
+        this.#invalidateIntent();
+        this.replyReveal = null;
         this.aiService?.abortAll?.();
         this.inputClassificationPending = false;
         this.earlyEndModalOpen = false;
@@ -1231,6 +1245,11 @@ export class AeroLiveScene extends BaseScene {
         }
     }
 
+    #invalidateIntent() {
+        this.intentContextRevision += 1;
+        this.replyPreview = null;
+    }
+
     /**
      * DOM textarea의 자유 채팅을 AI로 분류하고 런타임 효과로 확정합니다.
      * @param {string} [rawMessage] - Composer가 전달한 원문입니다.
@@ -1284,18 +1303,26 @@ export class AeroLiveScene extends BaseScene {
             viewerIds: this.#getViewerIds()
         };
 
+        const live = () => !this.isDestroyed && requestGeneration === this.asyncGeneration
+            && this.mode === MODE_LIVE && this.snapshot?.status === 'live';
+        const current = () => requestIntentRevision === this.intentContextRevision
+            && safeText(this.snapshot?.currentBeat?.id, 80) === requestBeatId
+            && this.#getActiveCoreChatId() === requestCoreChatId;
+        const reveal = new AeroLiveReplyReveal(UI.REPLY_CHARACTER_SECONDS);
+        let receiving = true;
+        let foldedForPreview = false;
         try {
-            const classification = await this.aiService.classifyPlayerMessage(requestContext);
-            const currentBeatId = safeText(this.snapshot?.currentBeat?.id, 80);
-            const currentCoreChatId = this.#getActiveCoreChatId();
-            if (this.isDestroyed
-                || requestGeneration !== this.asyncGeneration
-                || this.mode !== MODE_LIVE
-                || this.snapshot?.status !== 'live') return;
-            if (requestIntentRevision !== this.intentContextRevision
-                || currentBeatId !== requestBeatId
-                || currentCoreChatId !== requestCoreChatId
-                || classification?.discarded === true) {
+            const classification = await this.aiService.classifyPlayerMessage(requestContext, prefix => {
+                if (!receiving || !live() || !current()) return;
+                reveal.receive(broadcastText(this.#toPlayerNameTemplate(prefix), this.playerName));
+                if (!reveal.text || this.replyPreview === reveal) return;
+                this.replyPreview = reveal;
+                // 키보드가 자막을 가리지 않게 먼저 접되, 최종 수락 전까지 초안은 남깁니다.
+                foldedForPreview = !!this.composer?.expanded;
+                if (foldedForPreview) this.composer.close();
+            });
+            if (!live()) return;
+            if (!current() || classification?.discarded === true) {
                 this.#showToast('방송 상황이 바뀌었어요. 다시 전송해 주세요.');
                 return;
             }
@@ -1315,7 +1342,7 @@ export class AeroLiveScene extends BaseScene {
                 this.runtime.addGeneratedChats(reactionChats, classification.source || 'model-reaction');
             }
             if (response?.accepted) {
-                this.#applyPlayerEcho(classification, modelMessage, requestBeatId);
+                this.#applyPlayerEcho(classification, modelMessage, requestBeatId, reveal);
             }
             this.#refreshRuntimeState();
 
@@ -1332,11 +1359,14 @@ export class AeroLiveScene extends BaseScene {
                 this.#showToast('채팅을 보내지 못했어요. 다시 전송해 주세요.');
             }
         } finally {
+            receiving = false;
+            if (this.replyPreview === reveal) this.replyPreview = null;
             if (!this.isDestroyed && requestGeneration === this.asyncGeneration) {
                 this.inputClassificationPending = false;
                 this.#refreshRuntimeState();
                 this.#syncButtonStates();
                 this.#syncComposerDom();
+                if (foldedForPreview && live() && this.composer?.getValue()) this.composer.open();
             }
         }
     }
@@ -1346,9 +1376,10 @@ export class AeroLiveScene extends BaseScene {
      * @param {object} classification - 의도 계약을 통과한 모델 결과입니다.
      * @param {string} modelMessage - 실명 대신 `{playerName}`을 담은 플레이어 메시지입니다.
      * @param {string} beatId - 응답을 요청한 비트 ID입니다.
+     * @param {AeroLiveReplyReveal} reveal - 미리 표시하던 대사와 출력 위치입니다.
      * @private
      */
-    #applyPlayerEcho(classification, modelMessage, beatId) {
+    #applyPlayerEcho(classification, modelMessage, beatId, reveal) {
         const heroReply = this.#toPlayerNameTemplate(classification?.hero_reply, 240);
         const callbackText = this.#toPlayerNameTemplate(classification?.callback_text, 180);
         const intent = safeText(classification?.intent, 24);
@@ -1358,6 +1389,8 @@ export class AeroLiveScene extends BaseScene {
             : this.#getIntentExpression(intent);
 
         if (heroReply) {
+            reveal.receive(broadcastText(heroReply, this.playerName));
+            this.replyReveal = reveal;
             this.heroResponseText = heroReply;
             this.heroResponseSecondsRemaining = HERO_RESPONSE_SECONDS;
             this.heroResponseLabel = '채팅 답변';
@@ -2016,12 +2049,12 @@ export class AeroLiveScene extends BaseScene {
         }
 
         if (event.type === 'beat-started') {
-            this.intentContextRevision += 1;
+            this.#invalidateIntent();
             void this.#generateAmbientChats(event);
             return;
         }
         if (event.type === 'core-chat-started') {
-            this.intentContextRevision += 1;
+            this.#invalidateIntent();
             this.selectedCoreChatId = null;
             const coreEventId = safeText(
                 event.coreChat?.coreChatId || event.coreChat?.id,
@@ -2054,6 +2087,7 @@ export class AeroLiveScene extends BaseScene {
         if (event.type === 'donation-resolved') {
             const donationEventId = safeText(event.donation?.id, 80);
             this.#discardAmbientEventChats(donationEventId);
+            this.replyReveal = null;
             this.heroResponseText = safeText(event.heroResponse, 240);
             this.heroResponseSecondsRemaining = 4.5;
             this.heroResponseLabel = '후원 대응';
@@ -2065,7 +2099,7 @@ export class AeroLiveScene extends BaseScene {
             return;
         }
         if (event.type === 'core-chat-resolved') {
-            this.intentContextRevision += 1;
+            this.#invalidateIntent();
             this.selectedCoreChatId = null;
             const coreEventId = safeText(
                 event.coreChat?.coreChatId || event.coreChat?.id,
@@ -2077,7 +2111,7 @@ export class AeroLiveScene extends BaseScene {
             return;
         }
         if (event.type === 'core-chat-cancelled') {
-            this.intentContextRevision += 1;
+            this.#invalidateIntent();
             this.selectedCoreChatId = null;
             this.#discardAmbientEventChats(
                 event.coreChat?.coreChatId || event.coreChat?.id
@@ -2097,6 +2131,7 @@ export class AeroLiveScene extends BaseScene {
             return;
         }
         if (event.type === 'broadcast-ended') {
+            this.replyPreview = this.replyReveal = null;
             this.campaign?.completeBroadcast?.(event.summary);
             this.campaign?.reset?.({
                 initialMetrics: this.runtimeOptions.initialMetrics

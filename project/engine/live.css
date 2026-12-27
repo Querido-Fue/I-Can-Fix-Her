@@ -280,6 +280,7 @@
 
 .onair-subtitle {
     position: absolute;
+    overflow: clip;
     display: grid;
     align-items: center;
     padding: calc(3 * var(--d)) calc(20 * var(--d));
@@ -306,6 +307,8 @@
     text-align: center;
     font-weight: 485;
 }
+/* 도착한 뒷부분의 자리를 미리 잡아 글자가 늘어날 때 가운데 정렬과 줄바꿈을 유지합니다. */
+.onair-subtitle p[data-rest]::after { content: attr(data-rest); visibility: hidden; }
 .onair-subtitle p.long { pointer-events: auto; touch-action: pan-y; }
 @media (max-height: 460px) and (max-width: 479px) {
     .portrait .onair-subtitle { font-size: max(12px, 24 * var(--d)); }
@@ -751,10 +754,8 @@
     touch-action: manipulation;
     white-space: nowrap;
 }
-@media (prefers-reduced-motion: reduce) {
-    .onair-progress i { transition: none; }
-    .aero-live-composer[aria-busy=true] .aero-compose-send::after { animation: none; }
-}
+html[data-reduced-motion] .onair-progress i { transition: none; }
+html[data-reduced-motion] .aero-live-composer[aria-busy=true] .aero-compose-send::after { animation: none; }
 
 .aero-coach-card {
     position: absolute;

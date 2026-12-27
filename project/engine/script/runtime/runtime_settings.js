@@ -1,6 +1,7 @@
 import { getData } from 'data/data_handler.js';
 import { setTheme } from 'display/_theme_handler.js';
 import { LANGUAGE_REGISTRY } from 'ui/lang/_language_registry.js';
+import { applyReducedMotion } from './_motion.mjs';
 
 const THEME_KEYS = getData('THEME_KEYS');
 const DEFAULT_THEME_KEY = getData('DEFAULT_THEME_KEY');
@@ -26,6 +27,7 @@ export class RuntimeSettings {
         this.schema = {
             theme: { type: 'string', value: DEFAULT_THEME_KEY, min: -1, max: -1 },
             disableTransparency: { type: 'bool', value: false, min: -1, max: -1 },
+            reducedMotion: { type: 'bool', value: false, min: -1, max: -1 },
             language: { type: 'string', value: language, min: -1, max: -1 },
             renderScale: { type: 'int', value: 100, min: 75, max: 100 },
             uiScale: { type: 'int', value: 100, min: 75, max: 150 },
@@ -37,6 +39,7 @@ export class RuntimeSettings {
     /** 비영속 설정은 이미 기본값으로 준비되어 있으므로 초기화할 작업이 없습니다. */
     async init() {
         setTheme(this.getSetting('theme'));
+        applyReducedMotion(this.getSetting('reducedMotion'));
     }
 
     getSetting(key) {
@@ -71,6 +74,9 @@ export class RuntimeSettings {
         }
         if (Object.prototype.hasOwnProperty.call(settings, 'theme')) {
             setTheme(this.getSetting('theme'));
+        }
+        if (Object.prototype.hasOwnProperty.call(settings, 'reducedMotion')) {
+            applyReducedMotion(this.getSetting('reducedMotion'));
         }
     }
 

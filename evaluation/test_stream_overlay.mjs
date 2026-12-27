@@ -57,7 +57,7 @@ await withGame(async ({ page, frames, shot, requests }) => {
         return report;
     };
     for (let step = 1; step <= 4; step++) {
-        await page.locator('.aero-coach-card:visible').waitFor();
+        await page.locator(`.aero-coach-card[data-step="${step-1}"] .aero-coach-next[aria-disabled="false"]:visible`).waitFor();
         assert.equal(await page.locator('.aero-coach-progress').textContent(), step + ' / 4');
         for (const size of sizes.slice(0, 4)) {
             const report = await fit(...size);
@@ -75,6 +75,7 @@ await withGame(async ({ page, frames, shot, requests }) => {
         const s = window.Game.systemHandler.sceneSystem.scene;
         for (let i=0; i<n; i++) s.fixedUpdate();
     }, n);
+    await page.waitForFunction(() => !window.Game.systemHandler.sceneSystem.scene.tutorial.isActive());
     await button('채팅 기록').waitFor();
     assert.equal(await page.getByRole('log').isVisible(), false);
     await skip(600);
@@ -133,15 +134,22 @@ await withGame(async ({ page, frames, shot, requests }) => {
     // 응답 대기 중 비트가 끝나도 작성 중인 글과 횟수를 지켜야 합니다.
     await evaluate(() => {
         const s = window.Game.systemHandler.sceneSystem.scene;
-        s.aiService.classifyPlayerMessage = () => new Promise(resolve => {
-            window.finishLate = () => resolve({ source: 'test', intent: 'praise', confidence: 0.9 });
+        s.aiService.classifyPlayerMessage = (_, preview) => new Promise(resolve => {
+            preview('늦게 도착한 답변');
+            window.finishLate = () => {
+                preview('늦게 도착한 답변이에요.');
+                resolve({ source: 'test', intent: 'praise', confidence: 90, hero_reply: '늦게 도착한 답변이에요.' });
+            };
         });
     });
     await chat.press('Enter');
+    await page.waitForFunction(() => document.querySelector('.onair-subtitle p').textContent.startsWith('늦'));
     await skip(480);
+    assert.equal(await evaluate(() => window.Game.systemHandler.sceneSystem.scene.replyPreview), null);
     await evaluate(() => window.finishLate());
     await frames(6);
     assert.match(await evaluate(() => window.Game.systemHandler.sceneSystem.scene.toastText), /방송 상황/);
+    assert.doesNotMatch(await page.locator('.onair-subtitle p').textContent(), /^늦/);
     assert.equal(await chat.inputValue(), '오늘도 잘 보고 있어요');
     await page.locator('[data-action="core"]').click();
     await page.locator('[data-action="ignore"]').click();

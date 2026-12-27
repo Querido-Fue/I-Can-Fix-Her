@@ -18,13 +18,80 @@ function createSecureIdentifier(prefix) {
     throw new Error('SECURE_RANDOM_UNAVAILABLE');
 }
 
-function responseContentTypeIsJson(response) {
-    const contentType = response?.headers?.get?.('content-type') || '';
-    return contentType.split(';', 1)[0].trim().toLowerCase() === 'application/json';
-}
+const REPLY_STREAM = 'application/x-ndjson';
 
 function byteLength(value) {
     return new TextEncoder().encode(value).byteLength;
+}
+
+function readEnvelope(line, version, requestId) {
+    let body;
+    try {
+        body = JSON.parse(line);
+    } catch {
+        throw new Error('PROXY_INVALID_JSON');
+    }
+    if (body?.version !== version || body?.requestId !== requestId) {
+        throw new Error('PROXY_INVALID_RESPONSE');
+    }
+    if (body.ok === false) {
+        const code = String(body.error?.code || '');
+        throw new Error(SAFE_PROXY_ERROR_CODES.has(code) ? `PROXY_${code}` : 'PROXY_INTERNAL_ERROR');
+    }
+    return body;
+}
+
+function finalText(body, lane) {
+    if (body.ok !== true || body.lane !== lane || typeof body.text !== 'string' || 'delta' in body) {
+        throw new Error('PROXY_INVALID_RESPONSE');
+    }
+    return body.text;
+}
+
+// UTF-8 문자와 JSON 한 줄은 여러 번에 나뉘어 올 수 있습니다. 마지막 판정은 한 번만 받습니다.
+async function readReplyStream(response, version, requestId, limit, signal, onReply) {
+    if (!response.body?.getReader) throw new Error('PROXY_INVALID_RESPONSE');
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder('utf-8', { fatal: true });
+    const cancel = () => { void reader.cancel().catch(() => {}); };
+    let buffer = '', reply = '', received = 0, final;
+    signal.addEventListener('abort', cancel, { once: true });
+    try {
+        while (!signal.aborted) {
+            const { value, done } = await reader.read();
+            if (signal.aborted) break;
+            received += value?.byteLength || 0;
+            if (received > limit) throw new Error('PROXY_RESPONSE_TOO_LARGE');
+            const lines = (buffer + decoder.decode(value, { stream: !done })).split('\n');
+            buffer = done ? '' : lines.pop();
+            for (const line of lines) {
+                if (signal.aborted) break;
+                if (!line.trim()) continue;
+                if (final !== undefined) throw new Error('PROXY_INVALID_RESPONSE');
+                const record = readEnvelope(line, version, requestId);
+                if ('delta' in record) {
+                    if (record.lane !== 'intent' || 'ok' in record || 'text' in record
+                        || typeof record.delta !== 'string' || !record.delta) {
+                        throw new Error('PROXY_INVALID_RESPONSE');
+                    }
+                    reply += record.delta;
+                    onReply(reply);
+                } else {
+                    final = finalText(record, 'intent');
+                }
+            }
+            if (done) break;
+        }
+        if (signal.aborted) throw new Error('REQUEST_ABORTED');
+        if (final === undefined) throw new Error('PROXY_INVALID_RESPONSE');
+        return final;
+    } catch (error) {
+        cancel();
+        throw error;
+    } finally {
+        signal.removeEventListener('abort', cancel);
+        reader.releaseLock();
+    }
 }
 
 /**
@@ -48,12 +115,13 @@ export class AeroLiveApiClient {
     }
 
     /**
-     * Worker에 최소 게임 context를 POST하고, 검증 전 strict JSON text만 반환합니다.
+     * 직접 답변은 선택적으로 표시용 접두사를 전달하고 최종 JSON은 기존 계약대로 반환합니다.
      * @param {'chat'|'intent'} lane - 실행 lane입니다.
      * @param {object} context - 호출부가 선별한 평범한 JSON context입니다.
+     * @param {Function} [onReply] - 현재까지 수신한 직접 답변입니다.
      * @returns {Promise<string>} Worker가 반환한 strict JSON text입니다.
      */
-    async request(lane, context) {
+    async request(lane, context, onReply) {
         if (this.destroyed) {
             throw new Error('REQUEST_ABORTED');
         }
@@ -70,6 +138,7 @@ export class AeroLiveApiClient {
         }
 
         const requestId = this.#createRequestId();
+        const streaming = lane === 'intent' && typeof onReply === 'function';
         const controller = new AbortController();
         const timeoutFunction = typeof window !== 'undefined' ? window.setTimeout.bind(window) : setTimeout;
         const clearTimeoutFunction = typeof window !== 'undefined' ? window.clearTimeout.bind(window) : clearTimeout;
@@ -98,6 +167,7 @@ export class AeroLiveApiClient {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
+                    ...(streaming ? { Accept: REPLY_STREAM } : {}),
                     'X-Game-Session': this.sessionId
                 },
                 credentials: 'omit',
@@ -109,32 +179,21 @@ export class AeroLiveApiClient {
                 }),
                 signal: controller.signal
             });
-            if (!responseContentTypeIsJson(response)) {
+            const type = response.headers.get('content-type')?.split(';', 1)[0].trim().toLowerCase();
+            if (streaming && response.ok && type === REPLY_STREAM) {
+                return readReplyStream(response, this.proxyVersion, requestId,
+                    this.maxResponseBytes, controller.signal, onReply);
+            }
+            if (type !== 'application/json') {
                 throw new Error('PROXY_INVALID_CONTENT_TYPE');
             }
             const responseText = await response.text();
             if (byteLength(responseText) > this.maxResponseBytes) {
                 throw new Error('PROXY_RESPONSE_TOO_LARGE');
             }
-            let body;
-            try {
-                body = JSON.parse(responseText);
-            } catch {
-                throw new Error('PROXY_INVALID_JSON');
-            }
-            if (body?.version !== this.proxyVersion || body?.requestId !== requestId) {
-                throw new Error('PROXY_INVALID_RESPONSE');
-            }
-            if (response.ok && body?.ok === true) {
-                if (body.lane !== lane || typeof body.text !== 'string') {
-                    throw new Error('PROXY_INVALID_RESPONSE');
-                }
-                return body.text;
-            }
-            const code = String(body?.error?.code || '');
-            throw new Error(SAFE_PROXY_ERROR_CODES.has(code)
-                ? `PROXY_${code}`
-                : 'PROXY_INTERNAL_ERROR');
+            const body = readEnvelope(responseText, this.proxyVersion, requestId);
+            if (!response.ok) throw new Error('PROXY_INTERNAL_ERROR');
+            return finalText(body, lane);
         })();
 
         // A fetch implementation may reject after abort/timeout. Keep that

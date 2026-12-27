@@ -829,6 +829,11 @@ export class AeroLiveLlmContract {
         });
     }
 
+    /** 스트리밍 중에도 완성된 직접 답변과 같은 길이·내용·닉네임 규칙을 적용합니다. */
+    validateHeroReply(value) {
+        return validateEchoText(value, 'intent_response.hero_reply', HERO_REPLY_MAX_CHARS);
+    }
+
     /**
      * 모델의 플레이어 입력 분류 응답을 strict JSON으로 파싱하고 검증합니다.
      * @param {string} responseText - 모델 응답 문자열입니다.
@@ -871,11 +876,7 @@ export class AeroLiveLlmContract {
         if (violatesContentSafety(rawReason)) {
             throw new Error('intent_response.reason이 콘텐츠 안전 기준을 위반했습니다.');
         }
-        const heroReply = validateEchoText(
-            parsed.hero_reply,
-            'intent_response.hero_reply',
-            HERO_REPLY_MAX_CHARS
-        );
+        const heroReply = this.validateHeroReply(parsed.hero_reply);
         if (!HERO_EXPRESSIONS.includes(parsed.hero_expression)) {
             throw new Error('intent_response.hero_expression이 허용 enum이 아닙니다.');
         }

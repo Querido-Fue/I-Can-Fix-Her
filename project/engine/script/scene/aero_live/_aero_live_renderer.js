@@ -8,6 +8,7 @@ import {
 } from 'display/display_system.js';
 import { OverlaySession } from 'overlay/_overlay_session.js';
 import { getSetting } from 'runtime/runtime_settings.js';
+import { reducedMotion } from '../../runtime/_motion.mjs';
 import { createFontString, truncateTextToWidth } from 'util/font_util.js';
 import { AeroLiveWidgets, vertical, wrapBroadcastText } from './_aero_live_widgets.mjs';
 import {
@@ -497,7 +498,6 @@ export class AeroLiveRenderer {
         this.glassSessionInitialized = true;
         this.glassSession = this.#createGlassSession();
         this.glassSession?.effectSurface?.canvas?.classList?.add('aero-live-wallpaper');
-        this.reducedMotion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
         this.portrait = globalThis.matchMedia?.('(max-aspect-ratio: 11/10)');
         this.smallScreen = globalThis.matchMedia?.('(max-width: 760px), (max-height: 425px)');
         this.contentLayer = this.glassSession?.uiLayerId || 'ui';
@@ -927,7 +927,7 @@ export class AeroLiveRenderer {
      * @private
      */
     #ensureDonationAlertDomGif() {
-        const still = !!this.reducedMotion?.matches;
+        const still = reducedMotion;
         if (this.donationAlertDomGif && this.donationAlertStill !== still) this.#disposeDonationAlertDomGif();
         if (this.destroyed || this.donationAlertDomGif) {
             return this.donationAlertDomGif;
@@ -1084,7 +1084,7 @@ export class AeroLiveRenderer {
         const ageSeconds = Math.max(0, visualSeconds - this.donationAlertStartedAt);
         this.#ensureDonationAlertAsset();
         const graphic = c.layout.donationAlert;
-        const alpha = this.reducedMotion?.matches || preview ? 1 : clamp(ageSeconds / .2, 0, 1);
+        const alpha = reducedMotion || preview ? 1 : clamp(ageSeconds / .2, 0, 1);
         const gif = this.donationAlertAsset?.ready
             ? this.donationAlertAsset.image
             : null;
@@ -1139,9 +1139,10 @@ export class AeroLiveRenderer {
         }
 
         const responseText = String(c.heroResponseText || '');
-        const responseKey = responseText
+        // 조각이 추가되거나 판정이 확정될 때 말하기 모션을 처음부터 반복하지 않습니다.
+        const responseKey = c.heroReplyCue || (responseText
             ? `${String(c.heroResponseLabel || '')}:${String(c.heroResponseExpression || '')}:${responseText}`
-            : '';
+            : '');
         if (responseKey) {
             if (responseKey !== this.heroResponseKey) {
                 this.heroResponseKey = responseKey;

@@ -2,6 +2,7 @@ import { TITLE_SCENE_CONSTANTS as MEDIA } from 'data/scene/title/title_scene_con
 import { STUDIO_TRACKS } from 'data/scene/title/studio_tracks.mjs';
 import { screenProjection, clipIndex } from './_studio_projection.mjs';
 import { StudioSurface } from './_studio_surface.js';
+import { reducedMotion } from '../../runtime/_motion.mjs';
 
 const projection = Object.fromEntries(Object.entries(STUDIO_TRACKS)
     .map(([id, track]) => [id, track.screen.map(screenProjection)]));
@@ -19,7 +20,6 @@ export class StudioRoom {
         this.movies = new Map();
         this.motion = null;
         this.shot = 'overview';
-        this.reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
         this.surface = new StudioSurface(host, this.events.signal);
         this.surface.project(overview);
         const main = this.poster('overview');
@@ -50,7 +50,7 @@ export class StudioRoom {
 
     prepare(id) {
         this.poster(id);
-        if (this.reduced.matches || navigator.connection?.saveData) return null;
+        if (reducedMotion || navigator.connection?.saveData) return null;
         if (!this.movies.has(id)) {
             const video = document.createElement('video');
             if (!video.canPlayType('video/webm; codecs="vp9"')) return null;
@@ -110,7 +110,7 @@ export class StudioRoom {
         if (!motion) return true;
         const { movie, track, back, target } = motion;
         const stalled = performance.now() - motion.lastProgress > 2300;
-        const failed = motion.failed || movie?.error || stalled || this.reduced.matches;
+        const failed = motion.failed || movie?.error || stalled || reducedMotion;
         if (!failed) {
             if (movie.readyState >= 2 && !movie.requestVideoFrameCallback) {
                 this.showFrame(motion, movie.currentTime);

@@ -261,7 +261,5 @@
         padding-block: 5px;
     }
 }
-@media (prefers-reduced-motion: reduce) {
-    .studio-detail { animation: none; }
-    .studio-marker { transition: none; }
-}
+html[data-reduced-motion] .studio-detail { animation: none; }
+html[data-reduced-motion] .studio-marker { transition: none; }

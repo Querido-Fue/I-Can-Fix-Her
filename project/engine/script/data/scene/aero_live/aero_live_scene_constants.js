@@ -65,6 +65,7 @@ export const AERO_LIVE_SCENE_CONSTANTS = Object.freeze({
     }),
     UI: Object.freeze({
         PANEL_RADIUS_WH: 1.7,
+        REPLY_CHARACTER_SECONDS: 0.06,
         STATUS_TOAST_SECONDS: 3.2,
         BODY_FONT_WH: 1.72
     }),

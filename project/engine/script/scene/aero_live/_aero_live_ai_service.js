@@ -34,7 +34,7 @@ export class AeroLiveAiService {
         this.generation = 0;
         this.requestSequence = 0;
         this.requestQueue = [];
-        this.activeJob = null;
+        this.activeJobs = new Map();
         this.maxQueuedRequests = Math.max(
             1,
             Number(this.rules.MAX_REQUEST_QUEUE_SIZE) || 32
@@ -100,9 +100,10 @@ export class AeroLiveAiService {
     /**
      * 플레이어 위장 채팅을 기획서의 다섯 의도 중 하나로 분류합니다.
      * @param {object} context - 메시지와 현재 방송 맥락입니다.
+     * @param {Function} [onReply] - 검증한 대사 접두사를 받는 화면 전용 콜백입니다.
      * @returns {Promise<{intent:string,confidence:number,reason:string,hero_reply:string,hero_expression:string,callback_text:string,reaction_chats:Array,source:string}>} 분류 결과입니다.
      */
-    async classifyPlayerMessage(context) {
+    async classifyPlayerMessage(context, onReply) {
         if (this.destroyed) {
             return this.#buildDiscardedIntentResult();
         }
@@ -135,7 +136,8 @@ export class AeroLiveAiService {
         }
         return this.#enqueueRequest({
             lane: 'intent',
-            execute: (job) => this.#executeIntentRequest(job, proxyContext, viewerIds),
+            streaming: typeof onReply === 'function',
+            execute: (job) => this.#executeIntentRequest(job, proxyContext, viewerIds, onReply),
             discardedResult: () => this.#buildDiscardedIntentResult(),
             overflowResult: () => ({
                 ...this.#buildTechnicalFailureResult(
@@ -152,9 +154,10 @@ export class AeroLiveAiService {
      */
     abortAll() {
         this.generation += 1;
-        if (this.activeJob) {
-            this.#settleJob(this.activeJob, this.activeJob.discardedResult());
+        for (const job of this.activeJobs.values()) {
+            this.#settleJob(job, job.discardedResult());
         }
+        this.activeJobs.clear();
         const queuedJobs = this.requestQueue.splice(0);
         for (const job of queuedJobs) {
             this.#settleJob(job, job.discardedResult());
@@ -179,7 +182,7 @@ export class AeroLiveAiService {
     }
 
     /**
-     * 공급자 요청을 chat/intent 구분 없이 하나의 FIFO 대기열에 넣습니다.
+     * 스트리밍 직접 답변은 일반 채팅 생성과 동시에 한 건까지 실행합니다.
      * @param {object} definition - lane별 실행 함수와 안전 결과 factory입니다.
      * @returns {Promise<object>} 해당 요청에 연결된 결과 Promise입니다.
      * @private
@@ -188,7 +191,8 @@ export class AeroLiveAiService {
         if (this.destroyed) {
             return Promise.resolve(definition.discardedResult());
         }
-        if (this.requestQueue.length >= this.maxQueuedRequests) {
+        const slot = definition.streaming ? 'reply' : 'standard';
+        if (this.activeJobs.has(slot) && this.requestQueue.length >= this.maxQueuedRequests) {
             this.#setIdleStatus('AI 대기열 포화');
             return Promise.resolve(definition.overflowResult());
         }
@@ -197,6 +201,7 @@ export class AeroLiveAiService {
             id: ++this.requestSequence,
             generation: this.generation,
             lane: definition.lane,
+            slot,
             execute: definition.execute,
             discardedResult: definition.discardedResult,
             overflowResult: definition.overflowResult,
@@ -213,27 +218,20 @@ export class AeroLiveAiService {
     }
 
     /**
-     * 활성 작업이 없을 때 가장 오래 기다린 유효 요청 하나만 실행합니다.
+     * 빈 슬롯마다 가장 오래 기다린 유효 요청을 실행합니다.
      * @private
      */
     #pumpQueue() {
-        if (this.destroyed || this.activeJob) {
-            return;
+        if (this.destroyed) return;
+        for (const slot of ['reply', 'standard']) {
+            if (this.activeJobs.has(slot)) continue;
+            const index = this.requestQueue.findIndex(job => job.slot === slot);
+            if (index === -1) continue;
+            const [job] = this.requestQueue.splice(index, 1);
+            this.activeJobs.set(slot, job);
+            void this.#runJob(job);
         }
-
-        let job = this.requestQueue.shift() || null;
-        while (job && (job.settled || job.generation !== this.generation)) {
-            this.#settleJob(job, job.discardedResult());
-            job = this.requestQueue.shift() || null;
-        }
-        if (!job) {
-            this.#refreshStatus();
-            return;
-        }
-
-        this.activeJob = job;
         this.#refreshStatus();
-        void this.#runJob(job);
     }
 
     /**
@@ -268,10 +266,9 @@ export class AeroLiveAiService {
                 });
             }
         } finally {
-            if (this.activeJob === job) {
-                this.activeJob = null;
+            if (this.activeJobs.get(job.slot) === job) {
+                this.activeJobs.delete(job.slot);
             }
-            this.#refreshStatus();
             this.#pumpQueue();
         }
     }
@@ -327,12 +324,19 @@ export class AeroLiveAiService {
      * @param {object} job - 활성 FIFO 작업입니다.
      * @param {object} proxyContext - Worker로 보낼 최소 방송 맥락입니다.
      * @param {string[]} viewerIds - 기존 계약 응답 검증용 시청자 ID입니다.
+     * @param {Function} [onReply] - 검증된 직접 답변의 현재까지 수신한 부분을 전달합니다.
      * @returns {Promise<object>} 의도 판정 결과입니다.
      * @private
      */
-    async #executeIntentRequest(job, proxyContext, viewerIds) {
+    async #executeIntentRequest(job, proxyContext, viewerIds, onReply) {
         try {
-            const responseText = await this.apiClient.request('intent', proxyContext);
+            let preview = '';
+            const receive = job.slot === 'reply' ? value => {
+                if (!this.#isJobCurrent(job)) return;
+                preview = this.contract.validateHeroReply(value);
+                onReply(preview);
+            } : undefined;
+            const responseText = await this.apiClient.request('intent', proxyContext, receive);
             if (!this.#isJobCurrent(job)) {
                 return job.discardedResult();
             }
@@ -341,6 +345,9 @@ export class AeroLiveAiService {
                 responseText,
                 viewerIds
             );
+            if (validated.intent !== 'blocked' && !validated.hero_reply.startsWith(preview)) {
+                throw new Error('PROXY_INVALID_RESPONSE');
+            }
             this.#setIdleStatus('AI 온라인');
             return {
                 ...validated,
@@ -384,7 +391,7 @@ export class AeroLiveAiService {
      * @private
      */
     #isJobCurrent(job) {
-        return !this.destroyed && job.generation === this.generation;
+        return !this.destroyed && !job.settled && job.generation === this.generation;
     }
 
     /**
@@ -414,10 +421,9 @@ export class AeroLiveAiService {
             (count, job) => count + (job.settled ? 0 : 1),
             0
         );
-        if (this.activeJob) {
-            const activeLabel = this.activeJob.settled
-                ? 'AI 요청 취소 정리 중'
-                : (this.activeJob.lane === 'chat' ? '채팅 생성 중' : '의도 판정 중');
+        const active = this.activeJobs.get('reply') || this.activeJobs.get('standard');
+        if (active) {
+            const activeLabel = active.lane === 'chat' ? '채팅 생성 중' : '의도 판정 중';
             this.status = queuedCount > 0
                 ? `${activeLabel} · ${queuedCount}건 대기`
                 : activeLabel;

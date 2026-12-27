@@ -3,7 +3,7 @@ export const GAME_PATH = '/game/icanfixher';
 export const GAME_ORIGIN = 'https://jukchang.com';
 const API_URL = 'https://api.jukchang.com/v1/aero-live';
 
-/** 브라우저 출처는 게임 Worker에서 제한하고 내부 요청에는 게임 세션과 수신 IP만 전달합니다. */
+/** 출처를 게임 Worker에서 제한하고 세션, 수신 IP와 지원하는 응답 형식만 전달합니다. */
 async function sendChat(request, env, url) {
     const origin = request.headers.get('Origin');
     const site = request.headers.get('Sec-Fetch-Site');
@@ -21,6 +21,9 @@ async function sendChat(request, env, url) {
     }
 
     const headers = new Headers({ 'Content-Type': 'application/json' });
+    if (request.headers.get('Accept') === 'application/x-ndjson') {
+        headers.set('Accept', 'application/x-ndjson');
+    }
     for (const key of ['X-Game-Session', 'CF-Connecting-IP']) {
         const value = request.headers.get(key);
         if (value) headers.set(key, value);
@@ -28,7 +31,7 @@ async function sendChat(request, env, url) {
     // API Worker가 스트림의 실제 바이트 수, 세션, 요청 계약과 요청 빈도를 검사합니다.
     try {
         return await env.AERO_API.fetch(API_URL, {
-            method: 'POST', headers, body: request.body, redirect: 'manual'
+            method: 'POST', headers, body: request.body, signal: request.signal, redirect: 'manual'
         });
     } catch {
         return new Response('Service unavailable', { status: 503, headers: { 'Cache-Control': 'no-store' } });

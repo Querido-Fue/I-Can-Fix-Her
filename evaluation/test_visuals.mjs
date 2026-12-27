@@ -10,7 +10,6 @@ await withGame(async ({ page, frames, shot, requests }) => {
     const view = await page.locator('.studio-view').boundingBox();
     const point = (x,y) => [view.x + x*view.width, view.y + y*view.height];
     const motion = async (id, back = false) => {
-        if (reduced) return;
         await page.waitForFunction(({ id, back }) => {
             const m = window.Game.systemHandler.sceneSystem.scene?.room?.motion;
             return m && m.id === id && m.back === back && m.frame >= (back ? m.track.reverse + 10 : 12);
@@ -78,8 +77,8 @@ await withGame(async ({ page, frames, shot, requests }) => {
     console.log('방송실', { mode: hover.mode, movements: hover.metrics.pointerMoves, reduced });
     await page.mouse.click(...point(.691, .532));
     await motion('desk');
-    if (!reduced) assert.equal((await page.evaluate(probe)).metrics.clicks, 1);
-    else assert.equal(requests.some(url => url.endsWith('.webm')), false);
+    assert.equal((await page.evaluate(probe)).metrics.clicks, 1);
+    assert.ok(requests.some(url => url.endsWith('.webm')));
     await page.getByRole('textbox', { name: '플레이어 닉네임' }).waitFor();
     assert.equal(await page.locator('.studio-title').count(), 0);
     const status = () => page.evaluate(() => window.Game.systemHandler.sceneSystem.scene.renderer.getWallpaperEffectStatus());
