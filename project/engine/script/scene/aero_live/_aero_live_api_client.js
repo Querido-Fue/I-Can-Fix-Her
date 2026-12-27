@@ -100,12 +100,13 @@ async function readReplyStream(response, version, requestId, limit, signal, onRe
  */
 export class AeroLiveApiClient {
     /**
-     * @param {{proxyUrl:string, proxyVersion:string, timeoutMs:number, maxResponseBytes:number, fetchImpl?:Function, sessionId?:string}} options - 공개 프록시 설정입니다.
+     * @param {{proxyUrl:string, proxyVersion:string, timeoutMs:number, replyTimeoutMs?:number, maxResponseBytes:number, fetchImpl?:Function, sessionId?:string}} options - 공개 프록시 설정입니다.
      */
     constructor(options) {
         this.proxyUrl = String(options?.proxyUrl || '');
         this.proxyVersion = String(options?.proxyVersion || '');
         this.timeoutMs = Math.max(1000, Number(options?.timeoutMs) || 8000);
+        this.replyTimeoutMs = Math.max(1000, Number(options?.replyTimeoutMs) || this.timeoutMs);
         this.maxResponseBytes = Math.max(1024, Number(options?.maxResponseBytes) || (96 * 1024));
         this.fetchImpl = options?.fetchImpl || null;
         this.sessionId = this.#resolveSessionId(options?.sessionId);
@@ -156,10 +157,11 @@ export class AeroLiveApiClient {
             };
             controller.signal.addEventListener('abort', abortListener, { once: true });
         });
-        const timeoutId = timeoutFunction(() => {
+        const expire = () => {
             timedOut = true;
             controller.abort();
-        }, this.timeoutMs);
+        };
+        let timeoutId = timeoutFunction(expire, streaming ? this.replyTimeoutMs : this.timeoutMs);
         this.controllers.add(controller);
 
         const requestPromise = (async () => {
@@ -181,8 +183,17 @@ export class AeroLiveApiClient {
             });
             const type = response.headers.get('content-type')?.split(';', 1)[0].trim().toLowerCase();
             if (streaming && response.ok && type === REPLY_STREAM) {
+                let first = true;
                 return readReplyStream(response, this.proxyVersion, requestId,
-                    this.maxResponseBytes, controller.signal, onReply);
+                    this.maxResponseBytes, controller.signal, prefix => {
+                        // 첫 대사가 늦게 도착해도 최종 판정을 기다릴 시간을 한 번 보장합니다.
+                        if (first) {
+                            first = false;
+                            clearTimeoutFunction(timeoutId);
+                            timeoutId = timeoutFunction(expire, this.replyTimeoutMs);
+                        }
+                        onReply(prefix);
+                    });
             }
             if (type !== 'application/json') {
                 throw new Error('PROXY_INVALID_CONTENT_TYPE');

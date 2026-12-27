@@ -108,6 +108,8 @@ export const AERO_LIVE_SCENE_CONSTANTS = Object.freeze({
         PROMPT_REVISION: 'aero-live-chat-v6',
         SCHEMA_VERSION: 'aero-live-ai-v1',
         REQUEST_TIMEOUT_MS: 8000,
+        // 서버가 첫 대사와 최종 판정에 각각 허용하는 8초에 전송 여유를 둡니다.
+        REPLY_TIMEOUT_MS: 10000,
         MAX_PROXY_RESPONSE_BYTES: 96 * 1024,
         THINKING_LEVEL: 'low',
         CHAT_MAX_OUTPUT_TOKENS: 2048,

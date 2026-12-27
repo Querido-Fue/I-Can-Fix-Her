@@ -25,6 +25,7 @@ export class AeroLiveAiService {
             proxyUrl: this.rules.PROXY_URL,
             proxyVersion: this.rules.PROXY_VERSION,
             timeoutMs: this.rules.REQUEST_TIMEOUT_MS,
+            replyTimeoutMs: this.rules.REPLY_TIMEOUT_MS,
             maxResponseBytes: this.rules.MAX_PROXY_RESPONSE_BYTES,
             fetchImpl: options.fetchImpl,
             sessionId: options.gameSession
