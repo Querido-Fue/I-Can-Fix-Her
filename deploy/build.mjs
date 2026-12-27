@@ -85,9 +85,24 @@ try {
 } catch { /* Git 메타데이터 없이도 로컬 빌드가 가능합니다. */ }
 const version = { revision, fingerprint: createHash('sha256').update(JSON.stringify(hashes)).digest('hex'), files: files.size };
 await writeFile(path.join(destination, 'build.json'), JSON.stringify(version) + '\n');
+// Authorize only the shipped import map. HTML parsing normalizes CRLF to LF.
+function importMapSource(html) {
+    const maps = [...html.matchAll(/<script type="importmap">([\s\S]*?)<\/script>/g)];
+    if (maps.length !== 1) throw new Error('Expected exactly one game import map');
+    const source = maps[0][1].replace(/\r\n?/g, '\n');
+    const { imports } = JSON.parse(source);
+    if (!imports?.['engine/'] || Object.values(imports).some(value => !value.startsWith('./script/'))) {
+        throw new Error('Unexpected game import map');
+    }
+    return "'sha256-" + createHash('sha256').update(source).digest('base64') + "'";
+}
+const maps = [...new Set(await Promise.all(['index.html', 'engine/index.html'].map(async file =>
+    importMapSource(await readFile(path.join(destination, file), 'utf8'))
+)))].join(' ');
 await writeFile(path.join(output, '_headers'), GAME_PATH + `/*
   Cache-Control: public, max-age=0, must-revalidate
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
+  Content-Security-Policy: default-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'self'; object-src 'none'; script-src 'self' ${maps} https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' blob:; connect-src 'self' https://api.jukchang.com https://cloudflareinsights.com blob: data:; worker-src 'self' blob:
 `);
 console.log(`게임 빌드 ${revision}, ${files.size}개 파일, ${(total / 1048576).toFixed(2)} MiB, ${GAME_PATH}/`);
