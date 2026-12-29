@@ -181,7 +181,7 @@ export class AeroLiveBroadcastHud {
             row.style.setProperty('--value', (id === 'opinion' ? (n + 100)/2 : n) + '%');
         }
         this.revenue.textContent = '후원 ' + integer(metrics.revenue) + '원';
-        this.remaining.textContent = '남은 채팅 ' + integer(resources.playerMessagesRemaining) + '회';
+        this.remaining.textContent = scene.scripted ? '스토리 방송' : '남은 채팅 ' + integer(resources.playerMessagesRemaining) + '회';
     }
 
     #donation(scene, present) {
@@ -250,7 +250,8 @@ export class AeroLiveBroadcastHud {
 
     #caption(scene, scale, step) {
         const reply = step === 'core' ? null : scene.replyPreview || scene.replyReveal;
-        const text = step === 'core' ? '강조된 채팅을 관리하거나 직접 답해 주세요.' : reply?.text || caption(scene);
+        const guide = scene.scripted ? '빨간 채팅을 누르거나 휴지통으로 삭제하세요.' : '강조된 채팅을 관리하거나 직접 답해 주세요.';
+        const text = step === 'core' ? guide : reply?.text || caption(scene);
         const rest = reply?.target.slice(text.length) || '';
         const busy = !!reply && (!!scene.replyPreview || reply.typing);
         if (busy && !this.typing) this.subtitle.setAttribute('aria-busy', 'true');

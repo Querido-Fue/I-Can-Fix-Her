@@ -78,9 +78,9 @@ function finiteNumber(value, fallback = 0) {
 }
 
 /** 헤드리스 의존성 주입 환경에서도 Scene 수명주기를 유지할 최소 튜토리얼입니다. */
-function createTutorialController() {
+function createTutorialController(scripted) {
     if (typeof AeroLiveTutorial === 'function') {
-        return new AeroLiveTutorial();
+        return new AeroLiveTutorial(scripted);
     }
     return {
         start() {},
@@ -227,7 +227,8 @@ export class AeroLiveScene extends BaseScene {
         this.ambientReservedViewerIds = new Set();
         this.ambientPendingModelChats = new Set();
         this.ambientModelRequestPending = false;
-        this.tutorial = createTutorialController();
+        this.scripted = this.options.scripted === true;
+        this.tutorial = createTutorialController(this.scripted);
         this.tutorialCompleted = false;
         this.tutorialPendingBroadcastStart = false;
         this.keyLatch = new Map();
@@ -247,7 +248,8 @@ export class AeroLiveScene extends BaseScene {
         });
         this.injectedRuntimePending = Boolean(this.options.runtime);
         this.runtime = this.options.runtime || new AeroLiveRuntime(this.runtimeOptions);
-        this.aiService = this.options.aiService || new AeroLiveAiService();
+        this.aiService = this.options.aiService || new AeroLiveAiService(this.scripted
+            ? { rules: { ...AERO_CONSTANTS.AI, ENABLED: false } } : {});
         this.snapshot = this.runtime.getSnapshot();
         this.topicSummaries = this.runtime.getTopicSummaries();
         this.renderer = new AeroLiveRenderer();
@@ -273,6 +275,12 @@ export class AeroLiveScene extends BaseScene {
         this.chatFeed = new AeroLiveChatFeed();
         this.controls = new AeroLiveControls();
         this.report = new AeroLiveReport({
+            scripted: this.scripted,
+            onContinue: this.options.story ? () => {
+                if (this.mode === MODE_RESULTS && !this.sceneSystem.pendingTransition) {
+                    this.sceneSystem.startScene('story', { resume: true });
+                }
+            } : null,
             onRestart: () => {
                 if (this.mode === MODE_RESULTS) this.#restartBroadcast();
             },
@@ -295,7 +303,7 @@ export class AeroLiveScene extends BaseScene {
                 }
                 return;
             }
-            if (event.key === 'Enter' && !event.repeat && this.mode === MODE_LIVE
+            if (!this.scripted && event.key === 'Enter' && !event.repeat && this.mode === MODE_LIVE
                 && !this.earlyEndModalOpen && !this.tutorial?.isActive()
                 && (event.target === document.body || event.target?.tagName === 'CANVAS')) {
                 event.preventDefault();
@@ -829,7 +837,7 @@ export class AeroLiveScene extends BaseScene {
         this.chatFeed?.sync(this);
         this.guide?.sync(help, this.layout);
         if (this.composer && this.layout?.composer) {
-            const visible = this.mode === MODE_LIVE
+            const visible = !this.scripted && this.mode === MODE_LIVE
                 && this.snapshot?.status === 'live'
                 && !this.earlyEndModalOpen
                 && this.tutorial?.isActive?.() !== true;
@@ -2132,10 +2140,13 @@ export class AeroLiveScene extends BaseScene {
         }
         if (event.type === 'broadcast-ended') {
             this.replyPreview = this.replyReveal = null;
-            this.campaign?.completeBroadcast?.(event.summary);
-            this.campaign?.reset?.({
-                initialMetrics: this.runtimeOptions.initialMetrics
-            });
+            if (this.options.story) {
+                // 방송 요약을 닫기 전에 확정한다. 날짜는 스토리의 취침 단계에서만 바뀐다.
+                this.options.story.finish(event.summary);
+            } else {
+                this.campaign?.completeBroadcast?.(event.summary);
+                this.campaign?.reset?.({ initialMetrics: this.runtimeOptions.initialMetrics });
+            }
             this.inputClassificationPending = false;
             this.earlyEndModalOpen = false;
             this.selectedCoreChatId = null;

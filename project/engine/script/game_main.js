@@ -2,6 +2,8 @@ import { EngineApp } from 'engine/app/engine_app.js';
 import { SystemHandler } from 'core/system_handler.js';
 import { TitleScene } from 'scene/title/_title_scene.js';
 import { AeroLiveScene } from 'scene/aero_live/_aero_live_scene.js';
+import { StoryScene } from 'scene/story/_story_scene.js';
+import { StorySession } from 'scene/story/_story_state.mjs';
 import { TimeHandler } from 'engine/time_handler.js';
 import { MathUtil } from 'util/math_util.js';
 import { ColorUtil } from 'util/color_util.js';
@@ -23,12 +25,19 @@ export async function initializeGameRuntime() {
         new ColorUtil();
         new RuntimeTool();
 
+        const story = new StorySession();
+        let openSlot = new URLSearchParams(window.location.search).get('mode') === 'story';
         systemHandler = new SystemHandler({
             sceneSystem: {
                 initialSceneState: 'title',
-                initialSceneFactory: (sceneSystem) => new TitleScene(sceneSystem),
+                initialSceneFactory: (sceneSystem) => {
+                    if (!openSlot) return new TitleScene(sceneSystem, story);
+                    openSlot = false;
+                    return new StoryScene(sceneSystem, story);
+                },
                 sceneFactories: {
-                    aeroLive: (sceneSystem) => new AeroLiveScene(sceneSystem)
+                    story: (sceneSystem, options) => new StoryScene(sceneSystem, story, options.resume),
+                    aeroLive: (sceneSystem, options) => new AeroLiveScene(sceneSystem, options)
                 }
             }
         });

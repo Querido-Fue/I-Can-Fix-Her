@@ -36,7 +36,7 @@ function stationButton(station, index) {
 }
 
 export class TitleScene extends BaseScene {
-    constructor(sceneSystem) {
+    constructor(sceneSystem, story) {
         super(sceneSystem);
         this.events = new AbortController();
         const { signal } = this.events;
@@ -59,6 +59,18 @@ export class TitleScene extends BaseScene {
         this.menu = this.root.querySelector('.studio-menu');
         document.body.append(this.root);
         this.room = new StudioRoom(this.host);
+        const chapter = document.createElement('button');
+        chapter.className = 'studio-story';
+        chapter.type = 'button';
+        chapter.innerHTML = `<span aria-hidden="true"></span><b>스토리 모드</b>
+            <small>${story?.state ? '이어하기' : '파도 위의 첫 방송'}</small>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4l8 8-8 8"/></svg>`;
+        chapter.addEventListener('click', () => {
+            if (this.busy || this.menu.hidden) return;
+            this.busy = true;
+            this.sceneSystem.startScene('story');
+        }, { signal });
+        this.menu.append(chapter);
         this.buttons = stations.map((station, index) => {
             const button = stationButton(station, index);
             const prepare = () => { if (!this.busy) this.room.prepare(station.id); };
@@ -68,6 +80,7 @@ export class TitleScene extends BaseScene {
             this.menu.append(button);
             return button;
         });
+        this.buttons.push(chapter);
         const track = event => {
             if (!this.menu.hidden && event.isPrimary) this.room.surface.move(event);
         };
@@ -120,7 +133,8 @@ export class TitleScene extends BaseScene {
         if (id === 'shelf') {
             heading.textContent = '플레이 가이드';
             body.innerHTML = `<dl>
-                <dt>방송 준비</dt><dd>닉네임을 입력하고 아쿠아가 방송할 주제를 고르세요.</dd>
+                <dt>스토리 모드</dt><dd>학교에서 아쿠아를 만나고 하루를 계획하세요. 진행 상황은 이 기기에 자동 저장돼요.</dd>
+                <dt>바로 방송하기</dt><dd>모니터를 누르면 스토리와 별개로 닉네임과 방송 주제를 고를 수 있어요.</dd>
                 <dt>채팅 관리</dt><dd>종이비행기로 방송마다 세 번 채팅을 보내세요. 빨간 채팅은 자막 옆 휴지통으로 삭제하거나 글을 눌러 강퇴·무시할 수 있어요.</dd>
                 <dt>후원 대응</dt><dd>시청자의 후원에 어울리는 반응을 고르세요. 오른쪽 위 LIVE를 누르면 아쿠아의 상태를 볼 수 있어요.</dd>
             </dl>`;
@@ -173,7 +187,7 @@ export class TitleScene extends BaseScene {
             choices[next].focus({ preventScroll: true });
             event.preventDefault();
         } else if (event.key === 'Enter' && (event.repeat || current < 0)) {
-            if (!event.repeat) choices[0].click();
+            if (!event.repeat) (this.menu.hidden ? choices[0] : this.buttons.at(-1)).click();
             event.preventDefault();
         }
     }

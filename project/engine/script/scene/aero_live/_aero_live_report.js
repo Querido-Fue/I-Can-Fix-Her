@@ -147,11 +147,22 @@ function momentText(event, playerName) {
         .replace('을 ignore 방식으로 처리했습니다.', '을 그대로 두었습니다.');
 }
 
-function history(snapshot, result, memories, playerName) {
+function history(snapshot, result, memories, playerName, scripted) {
     const parent = element('div', 'report-history');
     const conversations = element('section', 'report-section conversations');
     const timeline = element('section', 'report-section timeline');
-    conversations.append(heading('아쿠아와 나눈 대화', 'chat'));
+    conversations.append(heading(scripted ? '아쿠아의 방송 수첩' : '아쿠아와 나눈 대화', 'chat'));
+    if (scripted) {
+        const message = {
+            early: '방송을 일찍 마쳤어요. 남은 후원에는 답하지 않아도 이야기가 이어져요.',
+            emergency: '스트레스가 한계에 닿았어요. 밤에 쉬면 스트레스가 최대 10 줄어요.',
+            normal: result.donations?.appropriate === 2
+                ? '두 번 모두 후원에 맞는 반응을 골랐어요. 아쿠아가 안심하고 방송을 마쳤어요.'
+                : '후원 내용에 어울리는 반응을 고르면 아쿠아의 부담이 줄어요. 무리한 요구는 거절해도 좋아요.'
+        };
+        conversations.append(element('p', 'report-empty', message[result.endType]));
+        conversations.append(element('p', 'report-empty', '후원금은 아쿠아의 방송 수익에 더해져요. 내 지갑은 아르바이트로 채울 수 있어요.'));
+    }
     for (const pair of memories) {
         const exchange = element('article', 'report-pair');
         const caption = element('header');
@@ -165,7 +176,7 @@ function history(snapshot, result, memories, playerName) {
         }
         conversations.append(exchange);
     }
-    if (!memories.length) {
+    if (!scripted && !memories.length) {
         conversations.append(element('p', 'report-empty', result.playerMessages?.used
             ? '이번 방송에는 아쿠아의 직접 답변이 없습니다.'
             : '이번 방송에서는 직접 채팅을 보내지 않았습니다.'));
@@ -189,7 +200,9 @@ function history(snapshot, result, memories, playerName) {
 
 /** 종료 순간의 값만 읽어 결과를 한 번 만듭니다. 재방송·주제 변경 시 대화 노드를 모두 해제합니다. */
 export class AeroLiveReport {
-    constructor({ onRestart, onTopics }) {
+    constructor({ onRestart, onTopics, onContinue, scripted }) {
+        this.onContinue = onContinue;
+        this.scripted = scripted;
         this.onRestart = onRestart;
         this.onTopics = onTopics;
         this.host = typeof document !== 'undefined' && document.getElementById('overlaylayerhost');
@@ -219,7 +232,10 @@ export class AeroLiveReport {
         tabs.setAttribute('role', 'tablist');
         tabs.setAttribute('aria-label', '방송 결과');
         heading.append(tabs);
-        const pages = [summary(snapshot, result, playerName), history(snapshot, result, memories, playerName)];
+        const pages = [summary(snapshot, result, playerName), history(snapshot, result, memories, playerName, this.scripted)];
+        if (this.scripted) {
+            pages[0].querySelectorAll('.report-usage, .report-intents').forEach(node => node.remove());
+        }
         const select = (index, focus = true) => {
             pages.forEach((page, i) => {
                 const tab = tabs.children[i];
@@ -230,7 +246,7 @@ export class AeroLiveReport {
             if (focus) tabs.children[index].focus({ preventScroll: true });
         };
         for (const [index, page] of pages.entries()) {
-            const tab = button('', index === 0 ? '방송 요약' : '대화와 기록', () => select(index));
+            const tab = button('', index === 0 ? '방송 요약' : this.scripted ? '방송 기록' : '대화와 기록', () => select(index));
             tab.id = 'report-tab-' + index;
             page.id = 'report-page-' + index;
             tab.setAttribute('role', 'tab');
@@ -246,9 +262,12 @@ export class AeroLiveReport {
             select(event.key === 'Home' ? 0 : event.key === 'End' ? 1 : event.target === tabs.firstChild ? 1 : 0);
         });
         const footer = element('footer', 'report-footer');
-        const restart = button('report-primary', '같은 주제 재방송', this.onRestart);
-        const topics = button('report-secondary', '다른 주제 선택', this.onTopics);
-        footer.append(restart, topics);
+        if (this.onContinue) {
+            footer.append(button('report-primary', '스토리 계속하기', this.onContinue));
+        } else {
+            footer.append(button('report-primary', '같은 주제 재방송', this.onRestart),
+                button('report-secondary', '다른 주제 선택', this.onTopics));
+        }
         root.append(heading, ...pages, footer);
         for (const name of ['mousedown', 'click', 'wheel']) {
             root.addEventListener(name, event => event.stopPropagation());
@@ -269,6 +288,6 @@ export class AeroLiveReport {
 
     destroy() {
         this.#remove();
-        this.host = this.onRestart = this.onTopics = null;
+        this.host = this.onRestart = this.onTopics = this.onContinue = null;
     }
 }

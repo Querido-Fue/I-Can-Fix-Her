@@ -138,7 +138,11 @@ function interpolateFocus(from, to, progress) {
  * 게임 Runtime을 변경하지 않으며 Scene이 이 객체의 활성 상태를 기준으로 Runtime을 잠급니다.
  */
 export class AeroLiveTutorial {
-    constructor() {
+    constructor(scripted = false) {
+        this.steps = scripted ? [
+            { ...AERO_LIVE_TUTORIAL_STEPS[2], text: '빨간 채팅이 뜨면 휴지통으로 삭제하거나 글을 눌러 강퇴·무시를 골라요. 응원하는 글은 그대로 두어도 좋아요.' },
+            AERO_LIVE_TUTORIAL_STEPS[3]
+        ] : AERO_LIVE_TUTORIAL_STEPS;
         this.phase = 'inactive';
         this.phaseElapsedSeconds = 0;
         this.stepIndex = 0;
@@ -176,7 +180,7 @@ export class AeroLiveTutorial {
             return false;
         }
         this.phaseElapsedSeconds = 0;
-        this.phase = this.stepIndex >= AERO_LIVE_TUTORIAL_STEPS.length - 1
+        this.phase = this.stepIndex >= this.steps.length - 1
             ? 'closing'
             : 'switching';
         if (this.reducedMotion) this.update(VIGNETTE_DURATION_SECONDS + TEXT_DURATION_SECONDS);
@@ -210,7 +214,7 @@ export class AeroLiveTutorial {
         if (!this.isActive()) {
             return null;
         }
-        const currentStep = AERO_LIVE_TUTORIAL_STEPS[this.stepIndex] || AERO_LIVE_TUTORIAL_STEPS[0];
+        const currentStep = this.steps[this.stepIndex] || this.steps[0];
         const currentFocus = focusFromRect(resolveTargetRect(layout, currentStep.target), layout);
         const phaseProgress = clamp01(this.phaseElapsedSeconds / this.#phaseDuration());
         let focus = currentFocus;
@@ -225,7 +229,7 @@ export class AeroLiveTutorial {
         } else if (this.phase === 'waiting') {
             text = this.#createTextPresentation(currentStep, currentFocus, 1);
         } else if (this.phase === 'switching') {
-            const nextStep = AERO_LIVE_TUTORIAL_STEPS[this.stepIndex + 1] || currentStep;
+            const nextStep = this.steps[this.stepIndex + 1] || currentStep;
             const nextFocus = focusFromRect(resolveTargetRect(layout, nextStep.target), layout);
             target = nextStep.target;
             focus = interpolateFocus(currentFocus, nextFocus, easeOutExpo(phaseProgress));
@@ -245,7 +249,7 @@ export class AeroLiveTutorial {
             phase: this.phase,
             canAdvance: this.canAdvance(),
             stepIndex: this.stepIndex,
-            stepCount: AERO_LIVE_TUTORIAL_STEPS.length,
+            stepCount: this.steps.length,
             target,
             vignette: Object.freeze({
                 x: focus.x,
